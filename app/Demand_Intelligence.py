@@ -10,9 +10,6 @@ import plotly.graph_objects as go
 BASE_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(BASE_PATH)
 
-if "GROQ_API_KEY" in st.secrets:
-    os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
-
 from agents.pipeline import run_pipeline
 from agents.chroma_ingest import ingest_shap_summaries
 
@@ -67,7 +64,23 @@ def load_shap_summary():
     path = os.path.join(BASE_PATH, 'data', 'processed', 'shap_summary.json')
     with open(path, 'r') as f:
         return json.load(f)
-    
+
+
+def get_groq_key():
+    """Read the Groq API key without exposing it in the app or logs."""
+    key = ""
+    try:
+        key = st.secrets.get("GROQ_API_KEY", "")
+    except Exception:
+        # Streamlit may raise if secrets.toml is not configured locally.
+        key = ""
+
+    if not key:
+        key = os.getenv("GROQ_API_KEY", "")
+
+    return str(key).strip().strip('"').strip("'")
+
+
 def answer_query(query: str, store_id: int, dept_id: int) -> str:
     """
     Answers a specific user question using ChromaDB RAG + Groq.
@@ -165,21 +178,16 @@ Latest pipeline results for Store {store_id}:
             history_text += f"{role}: {msg['content']}\n"
 
     # Call Groq with full context
-    groq_key = None
-    env_path = os.path.join(BASE_PATH, '.env')
-    if os.path.exists(env_path):
-        with open(env_path) as f:
-            for line in f:
-                if line.startswith('GROQ_API_KEY'):
-                    groq_key = line.strip().split('=', 1)[1]
-                    break
-
-    if not groq_key:
-        groq_key = os.getenv('GROQ_API_KEY', '')
-
     try:
+        groq_key = get_groq_key()
+        if not groq_key:
+            return (
+                "Groq API key is missing. Add GROQ_API_KEY to your Streamlit "
+                "Cloud app Secrets, then restart/redeploy the app."
+            )
+
         llm = ChatGroq(
-            model_name   = 'llama-3.3-70b-versatile',
+            model_name   = 'openai/gpt-oss-120b',
             temperature  = 0.3,
             groq_api_key = groq_key
         )
@@ -221,10 +229,9 @@ Answer the user's specific question using the data above.
 
     except Exception as e:
         return (
-            f"I encountered an error connecting to the AI model: {str(e)}\n\n"
-            f"Based on available data — Store {store_id} averages ${avg_sales:,.0f}/week "
-            f"with a {holiday_lift:.1f}% holiday sales lift. "
-            f"Top departments: {top_depts}."
+            f"Groq AI request failed ({type(e).__name__}): {e}\n\n"
+            "Check that GROQ_API_KEY is configured in Streamlit Secrets and "
+            "that the selected model is available to your Groq account."
         )
 
 
