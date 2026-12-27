@@ -37,13 +37,18 @@ def load_shap_summary():
         return json.load(f)
 
 def get_groq_key():
-    env_path = os.path.join(BASE_PATH, '.env')
-    if os.path.exists(env_path):
-        with open(env_path) as f:
-            for line in f:
-                if line.startswith('GROQ_API_KEY'):
-                    return line.strip().split('=', 1)[1]
-    return os.getenv('GROQ_API_KEY', '')
+    """Read the Groq API key without exposing it in the app or logs."""
+    key = ""
+    try:
+        key = st.secrets.get("GROQ_API_KEY", "")
+    except Exception:
+        # Streamlit may raise if secrets.toml is not configured locally.
+        key = ""
+
+    if not key:
+        key = os.getenv("GROQ_API_KEY", "")
+
+    return str(key).strip().strip('"').strip("'")
 
 def get_rag_context(query: str) -> str:
     chroma_path = os.path.join(BASE_PATH, 'data', 'processed', 'chromadb')
@@ -139,10 +144,17 @@ Answer specifically using the data above.
 """
 
     try:
+        groq_key = get_groq_key()
+        if not groq_key:
+            return (
+                "Groq API key is missing. Add GROQ_API_KEY to your Streamlit "
+                "Cloud app Secrets, then restart/redeploy the app."
+            )
+
         llm = ChatGroq(
             model_name   ='openai/gpt-oss-120b',
             temperature  =0.3,
-            groq_api_key =get_groq_key()
+            groq_api_key =groq_key
         )
         response = llm.invoke([
             SystemMessage(content=system),
@@ -150,7 +162,7 @@ Answer specifically using the data above.
         ])
         return response.content
     except Exception as e:
-        return f"Error connecting to AI model: {str(e)}"
+        return f"Groq AI request failed ({type(e).__name__}): {e}"
 
 
 # ── Store selector ────────────────────────────────────────────────────────────
