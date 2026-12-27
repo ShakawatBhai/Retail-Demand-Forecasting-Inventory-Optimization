@@ -11,7 +11,7 @@
 [![PowerBI](https://img.shields.io/badge/Power%20BI-Dashboard-yellow?logo=powerbi)](https://powerbi.microsoft.com)
 
 ## Live App
-**[Launch App](https://retail-demand-app-646m5mi6fq-uc.a.run.app/)**
+**[Launch App](https://retail-demand-forecasting-inventory-optimization.streamlit.app/)**
 
 ---
 
