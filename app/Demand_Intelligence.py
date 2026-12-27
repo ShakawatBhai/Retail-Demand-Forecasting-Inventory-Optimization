@@ -10,6 +10,9 @@ import plotly.graph_objects as go
 BASE_PATH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.append(BASE_PATH)
 
+if "GROQ_API_KEY" in st.secrets:
+    os.environ["GROQ_API_KEY"] = st.secrets["GROQ_API_KEY"]
+
 from agents.pipeline import run_pipeline
 from agents.chroma_ingest import ingest_shap_summaries
 
